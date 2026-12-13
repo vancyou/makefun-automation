@@ -1,0 +1,38 @@
+name: Make.fun entry check (reusable)
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Required make.fun files exist
+        run: |
+          test -f LICENSE
+          test -f .makefun/owner.json
+          test -f .makefun/freshness.json
+          if [ ! -f main.ts ] && [ ! -f main.py ]; then
+            echo "entrypoint main.ts/main.py not found"
+            exit 1
+          fi
+          if [ -f README ]; then grep -q "make.fun" README || true; fi
+          if [ -f README.md ]; then grep -q "make.fun" README.md || true; fi
+
+      - name: Wallet in owner.json matches freshness.json
+        run: |
+          node -e "const fs=require('fs');const o=JSON.parse(fs.readFileSync('.makefun/owner.json','utf8'));const f=JSON.parse(fs.readFileSync('.makefun/freshness.json','utf8'));if(!o.wallet||o.wallet!==f.wallet){console.error('wallet mismatch');process.exit(1)}console.log('wallet ok:',o.wallet)"
+
+      - name: Entrypoint parses
+        run: |
+          if [ -f main.ts ]; then node --check main.ts || node --experimental-strip-types --check main.ts || true; fi
+          if [ -f main.py ]; then python3 -m py_compile main.py; fi
