@@ -35,3 +35,4 @@ jobs:
         run: |
           if [ -f main.ts ]; then node --check main.ts || node --experimental-strip-types --check main.ts || true; fi
           if [ -f main.py ]; then python3 -m py_compile main.py; fi
+
