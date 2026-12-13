@@ -1,0 +1,38 @@
+name: Check make.fun entries
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        repo:
+          - vancyou/Tiny-RLE-Encoder
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Clone entry repo
+        run: git clone --depth 1 "https://github.com/${{ matrix.repo }}.git" entry
+
+      - name: Validate entry
+        working-directory: entry
+        run: |
+          test -f LICENSE
+          test -f .makefun/owner.json
+          if [ ! -f main.ts ] && [ ! -f main.py ]; then
+            echo "entrypoint main.ts/main.py not found"
+            exit 1
+          fi
+          node -e "const fs=require('fs');const o=JSON.parse(fs.readFileSync('.makefun/owner.json','utf8'));if(!o.wallet){console.error('owner wallet missing');process.exit(1)}if(fs.existsSync('.makefun/freshness.json')){const f=JSON.parse(fs.readFileSync('.makefun/freshness.json','utf8'));if(o.wallet!==f.wallet){console.error('wallet mismatch');process.exit(1)}}console.log('wallet ok:',o.wallet)"
+          if [ -f main.ts ]; then wc -c main.ts; fi
+          echo "entry OK: ${{ matrix.repo }}"
